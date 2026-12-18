@@ -6,7 +6,8 @@
   "mcp-test-with-org-fixture copies the fixture to a temp location."
   (mcp-test-with-org-fixture "sample-notes.org" path
     (should (file-exists-p path))
-    (should (string-match-p "^/.*sample-notes\\.org$" path))
+    (should (file-name-absolute-p path))
+    (should (string-suffix-p "sample-notes.org" path))
     (with-temp-buffer
       (insert-file-contents path)
       (should (string-match-p "Project Alpha" (buffer-string))))))

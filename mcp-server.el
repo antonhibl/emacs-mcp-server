@@ -45,8 +45,8 @@
 ;; Usage:
 ;;   (require 'mcp-server)
 ;;   (mcp-server-start-unix)    ; Start with Unix domain socket
-;;   (mcp-server-start-tcp)     ; Start with TCP socket (future)
-;;   (mcp-server-start)         ; Start with default transport (Unix)
+;;   (mcp-server-start-tcp)     ; Start with TCP socket
+;;   (mcp-server-start)         ; Start with default transport
 ;;
 ;; The server supports multiple transport mechanisms for maximum flexibility
 ;; in LLM integration scenarios.
@@ -82,7 +82,8 @@
   :type 'boolean
   :group 'mcp-server)
 
-(defcustom mcp-server-default-transport "unix"
+(defcustom mcp-server-default-transport
+  (if (featurep 'make-network-process '(:family local)) "unix" "tcp")
   "Default transport to use when none is specified."
   :type '(choice (const :tag "Unix domain socket" "unix")
           (const :tag "TCP socket" "tcp"))
@@ -195,7 +196,8 @@ SOCKET-PATH specifies custom socket location."
 (defun mcp-server-start-tcp (&optional debug host port)
   "Start MCP server with TCP transport.
 If DEBUG is non-nil, enable debug logging.
-HOST and PORT specify the bind address (planned for future implementation)."
+HOST and PORT specify the bind address (defaulting to
+`mcp-server-tcp-host' and `mcp-server-tcp-port')."
   (interactive "P")
   (mcp-server--start-with-transport "tcp" debug host port))
 
@@ -460,7 +462,7 @@ IS-ERROR-BOOL is a boolean indicating if this is an error."
     (condition-case err
         (let ((json-str (json-serialize response-ht)))
           (mcp-server--debug "Final JSON: %s" json-str)
-          (mcp-server-transport-send-raw "unix" client-id json-str))
+          (mcp-server-transport-send-raw mcp-server-current-transport client-id json-str))
       (error
        (mcp-server--debug "Error in response-with-bool: %s" (error-message-string err))
        ;; Fallback to normal response
@@ -517,6 +519,17 @@ IS-ERROR-BOOL is a boolean indicating if this is an error."
         (message "Unix socket path: %s" socket-path)
         socket-path)
     (message "Server not running or not using Unix transport")))
+
+;;;###autoload
+(defun mcp-server-get-tcp-address ()
+  "Get the current TCP server address if using TCP transport."
+  (interactive)
+  (if (and mcp-server-running
+           (string= mcp-server-current-transport "tcp"))
+      (let ((address (mcp-server-transport-tcp-address)))
+        (message "TCP server address: %s" address)
+        address)
+    (message "Server not running or not using TCP transport")))
 
 ;;;###autoload
 (defun mcp-server-disconnect-client (client-id)

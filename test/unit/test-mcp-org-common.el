@@ -216,5 +216,19 @@ must never split a multibyte character."
   (should (equal (mcp-server-emacs-tools-org-common--truncate-to-bytes "anything" 0)
                  "")))
 
+(ert-deftest mcp-test-org-common-validate-path-windows-case-insensitive ()
+  "validate-path matches drive-letter and path case-insensitively on Windows."
+  (let ((system-type 'windows-nt)
+        (mcp-server-emacs-tools-org-allowed-roots '("C:/Users/example/org/")))
+    (cl-letf (((symbol-function 'expand-file-name)
+               (lambda (name &optional _dir) name))
+              ((symbol-function 'file-truename)
+               (lambda (name) name)))
+      (should (equal (mcp-server-emacs-tools-org-common--validate-path
+                      "c:/users/example/org/notes.org")
+                     "c:/users/example/org/notes.org"))
+      (should-error (mcp-server-emacs-tools-org-common--validate-path
+                     "D:/other/notes.org")))))
+
 (provide 'test-mcp-org-common)
 ;;; test-mcp-org-common.el ends here

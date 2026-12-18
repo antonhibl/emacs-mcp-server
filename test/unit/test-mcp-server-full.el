@@ -155,6 +155,7 @@ The server is a persistent network process; leaving its
 query-on-exit flag set makes Emacs prompt about \"active processes\"
 on shutdown. Starting the server must clear that flag so it is torn
 down unconditionally."
+  (skip-unless (featurep 'make-network-process '(:family local)))
   (require 'mcp-server-transport-unix)
   (unwind-protect
       (progn
@@ -162,7 +163,8 @@ down unconditionally."
         (should (processp mcp-server-transport-unix--server-process))
         (should-not
          (process-query-on-exit-flag mcp-server-transport-unix--server-process)))
-    (mcp-server-stop)))
+    (when mcp-server-running
+      (mcp-server-stop))))
 
 (provide 'test-mcp-server-full)
 ;;; test-mcp-server-full.el ends here

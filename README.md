@@ -76,6 +76,57 @@ claude mcp add emacs --scope user -- socat - UNIX-CONNECT:$HOME/.config/emacs/.l
 
 Claude can now interact with your Emacs session.
 
+## Windows Setup (TCP Transport)
+
+On Windows, Emacs does not support Unix domain sockets, so `mcp-server-start` automatically selects the localhost TCP transport (`127.0.0.1:9999` by default).
+
+**Emacs Configuration:**
+
+```elisp
+(add-to-list 'load-path "C:/path/to/emacs-mcp-server")
+(require 'mcp-server)
+
+;; Auto-detects TCP on Windows (or call #'mcp-server-start-tcp explicitly)
+(add-hook 'emacs-startup-hook #'mcp-server-start)
+```
+
+Optional TCP settings:
+
+```elisp
+(setq mcp-server-tcp-host "127.0.0.1")           ; Bind address (default: "127.0.0.1")
+(setq mcp-server-tcp-port 9999)                  ; TCP port (default: 9999)
+(setq mcp-server-tcp-allow-non-loopback nil)     ; Reject non-loopback hosts for safety
+```
+
+Use `M-x mcp-server-get-tcp-address` to display the active `HOST:PORT`.
+
+**Python Bridge Usage:**
+
+Test connectivity and bridge stdio to the TCP server using `mcp-wrapper.py`:
+
+```powershell
+python C:\path\to\emacs-mcp-server\mcp-wrapper.py --tcp 127.0.0.1:9999 --test-connection
+python C:\path\to\emacs-mcp-server\mcp-wrapper.py --tcp 127.0.0.1:9999
+```
+
+**MCP Client Configuration (e.g. Claude Desktop):**
+
+```json
+{
+  "mcpServers": {
+    "emacs": {
+      "command": "python",
+      "args": [
+        "C:\\path\\to\\emacs-mcp-server\\mcp-wrapper.py",
+        "--tcp",
+        "127.0.0.1:9999"
+      ],
+      "transport": "stdio"
+    }
+  }
+}
+```
+
 ## What LLMs Can Do
 
 Once connected, LLMs can perform powerful operations in your Emacs environment:

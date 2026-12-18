@@ -110,7 +110,9 @@ users to approve dangerous operations on a case-by-case basis."
     "~/.docker/config.json" "~/.kube/config" "~/.npmrc"
     "~/.pypirc" "~/.gem/credentials" "~/.gitconfig"
     "~/.password-store/" "~/.local/share/keyrings/"
+    "~/AppData/Roaming/gnupg/"
     "/etc/passwd" "/etc/shadow" "/etc/hosts"
+    "C:/Windows/System32/drivers/etc/hosts"
     "passwords" "secrets" "credentials" "keys" "tokens")
   "List of file patterns that should require permission to access.
 Users can customize this list to add or remove sensitive file patterns.
@@ -190,34 +192,54 @@ are always treated as dangerous so they are denied when prompting is off."
           (string-match-p "delete\\|kill\\|remove\\|destroy"
                           (symbol-name operation))))))
 
+(defun mcp-server-security--windows-p ()
+  "Return non-nil when running on a Windows system."
+  (memq system-type '(windows-nt ms-dos)))
+
+(defun mcp-server-security--path-pattern-p (pattern)
+  "Return non-nil if PATTERN is a path pattern rather than a bare filename.
+Matches patterns starting with `~/', `/', a Windows drive letter
+\(`X:/' or `X:\\'), or any absolute file name."
+  (or (string-match-p "^\\(?:~/\\|/\\|[A-Za-z]:[/\\\\]\\)" pattern)
+      (file-name-absolute-p pattern)))
+
 (defun mcp-server-security--is-sensitive-file (path)
   "Check if PATH points to a sensitive file."
   (when (stringp path)
-    (let ((expanded-path (expand-file-name path)))
+    (let* ((win-p (mcp-server-security--windows-p))
+           (expanded-path (expand-file-name path))
+           (norm-path (if win-p (downcase expanded-path) expanded-path)))
       ;; First check if file is explicitly allowed
       (unless (cl-some (lambda (allowed-file)
-                         (string-equal (expand-file-name allowed-file) expanded-path))
+                         (let ((expanded-allowed (expand-file-name allowed-file)))
+                           (string-equal (if win-p
+                                             (downcase expanded-allowed)
+                                           expanded-allowed)
+                                         norm-path)))
                        mcp-server-security-allowed-sensitive-files)
         ;; Then check if it matches any sensitive patterns.
         ;;
-        ;; Patterns starting with ~ or / are expanded before comparison so that
-        ;; e.g. "~/.ssh/" correctly matches the expanded path "/home/user/.ssh/id_rsa".
+        ;; Path patterns (starting with ~/, /, or a Windows drive letter) are
+        ;; expanded before comparison so that e.g. "~/.ssh/" correctly matches
+        ;; the expanded path "/home/user/.ssh/id_rsa".
         ;;
         ;; Patterns containing * or ? are treated as shell glob wildcards via
         ;; `wildcard-to-regexp', so "~/.authinfo*" matches "~/.authinfo.gpg" etc.
         ;;
-        ;; Bare filename patterns (no leading ~ or /) are matched literally
-        ;; against the file's basename only.
-        (cl-some (lambda (pattern)
-                   (if (string-match-p "^[~/]" pattern)
-                       (let ((expanded-pattern (expand-file-name pattern)))
-                         (if (string-match-p "[*?]" pattern)
-                             (string-match-p (wildcard-to-regexp expanded-pattern)
-                                             expanded-path)
-                           (string-prefix-p expanded-pattern expanded-path)))
-                     (string-match-p (regexp-quote pattern)
-                                     (file-name-nondirectory expanded-path))))
-                 mcp-server-security-sensitive-file-patterns)))))
+        ;; Bare filename patterns are matched literally against the file's
+        ;; basename only.  On Windows, path and filename comparisons are
+        ;; case-insensitive; on Unix/macOS, exact case sensitivity is preserved.
+        (let ((case-fold-search win-p))
+          (cl-some (lambda (pattern)
+                     (if (mcp-server-security--path-pattern-p pattern)
+                         (let ((expanded-pattern (expand-file-name pattern)))
+                           (if (string-match-p "[*?]" pattern)
+                               (string-match-p (wildcard-to-regexp expanded-pattern)
+                                               expanded-path)
+                             (string-prefix-p expanded-pattern expanded-path win-p)))
+                       (string-match-p (regexp-quote pattern)
+                                       (file-name-nondirectory expanded-path))))
+                   mcp-server-security-sensitive-file-patterns))))))
 
 (defun mcp-server-security--is-sensitive-buffer (buffer-name)
   "Check if BUFFER-NAME is a sensitive buffer."
@@ -246,8 +268,8 @@ Returns the input if safe, signals an error otherwise."
     (when (string-match-p "[;&|`$]" input)
       (error "Input contains potentially dangerous shell characters"))
 
-    ;; Check for path traversal
-    (when (string-match-p "\\.\\./\\|~/" input)
+    ;; Check for path traversal (both forward-slash and backslash separators)
+    (when (string-match-p "\\.\\.[/\\\\]\\|~[/\\\\]" input)
       (error "Input contains potentially dangerous path patterns"))
 
     ;; Check for excessive length

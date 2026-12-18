@@ -112,7 +112,8 @@ SEVERITY-FILTER can be \"error\", \"warning\", \"info\", or nil for all."
         (total-warnings 0)
         (total-info 0)
         (buffers (if file-path
-                     (let ((buf (get-file-buffer file-path)))
+                     (let ((buf (or (find-buffer-visiting file-path)
+                                    (get-file-buffer file-path))))
                        (if buf (list buf) nil))
                    (when-let ((proj (project-current)))
                      (seq-filter #'buffer-file-name (project-buffers proj))))))

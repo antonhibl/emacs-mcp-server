@@ -560,5 +560,38 @@ expand-file-name produces a literal * and no variant is matched."
     (should (mcp-server-security--is-sensitive-file
              (expand-file-name "~/.authinfo.gpg")))))
 
+;;; Tests for Windows path security
+
+(ert-deftest mcp-security-test-windows-case-insensitive-sensitive-files ()
+  "Sensitive file patterns and allowlist must match case-insensitively on Windows."
+  (let ((system-type 'windows-nt)
+        (mcp-server-security-sensitive-file-patterns '("C:/Users/example/.ssh/"))
+        (mcp-server-security-allowed-sensitive-files
+         '("C:/Users/example/.ssh/known_hosts")))
+    (should (mcp-server-security--is-sensitive-file
+             "c:/users/example/.ssh/id_rsa"))
+    (should (mcp-server-security--is-sensitive-file
+             "C:/Users/example/.ssh/id_ed25519"))
+    (should-not (mcp-server-security--is-sensitive-file
+                 "c:/users/example/.ssh/known_hosts"))))
+
+(ert-deftest mcp-security-test-windows-drive-letter-absolute-pattern ()
+  "Windows drive-letter absolute path patterns must match case-insensitively."
+  (let ((system-type 'windows-nt)
+        (mcp-server-security-sensitive-file-patterns
+         '("C:/Windows/System32/drivers/etc/hosts"))
+        (mcp-server-security-allowed-sensitive-files nil))
+    (should (mcp-server-security--is-sensitive-file
+             "C:/Windows/System32/drivers/etc/hosts"))
+    (should (mcp-server-security--is-sensitive-file
+             "c:/windows/system32/drivers/etc/hosts"))
+    (should-not (mcp-server-security--is-sensitive-file
+                 "C:/Windows/Temp/safe.txt"))))
+
+(ert-deftest mcp-security-test-validate-input-rejects-backslash-traversal ()
+  "Backslash path traversal patterns must be rejected in input validation."
+  (should-error (mcp-server-security-validate-input "..\\secret"))
+  (should-error (mcp-server-security-validate-input "~\\secret")))
+
 (provide 'test-mcp-security)
 ;;; test-mcp-security.el ends here

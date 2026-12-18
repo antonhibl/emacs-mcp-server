@@ -13,6 +13,7 @@ test-unit:
 		-l test/unit/test-simple.el \
 		-l test/unit/test-mcp-basic.el \
 		-l test/unit/test-mcp-server-full.el \
+		-l test/unit/test-mcp-transport-tcp.el \
 		-l test/unit/test-mcp-tools-working.el \
 		-l test/unit/test-mcp-emacs-tools.el \
 		-l test/unit/test-mcp-security.el \
@@ -45,6 +46,7 @@ test-verbose:
 		-l test/unit/test-simple.el \
 		-l test/unit/test-mcp-basic.el \
 		-l test/unit/test-mcp-server-full.el \
+		-l test/unit/test-mcp-transport-tcp.el \
 		-l test/unit/test-mcp-tools-working.el \
 		-l test/unit/test-mcp-emacs-tools.el \
 		-l test/unit/test-mcp-security.el \
@@ -86,6 +88,7 @@ test-pattern:
 		-l test/unit/test-simple.el \
 		-l test/unit/test-mcp-basic.el \
 		-l test/unit/test-mcp-server-full.el \
+		-l test/unit/test-mcp-transport-tcp.el \
 		-l test/unit/test-mcp-tools-working.el \
 		-l test/unit/test-mcp-emacs-tools.el \
 		-l test/unit/test-mcp-security.el \

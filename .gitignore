@@ -1,4 +1,6 @@
 *.html
+*.elc
+__pycache__/
 references/
 
 # Test-only ELPA cache for optional deps (org-roam on Emacs 29+)

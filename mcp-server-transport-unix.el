@@ -260,7 +260,7 @@
     ;; Set up client process
     (set-process-filter client-process #'mcp-server-transport-unix--client-filter)
     (set-process-sentinel client-process #'mcp-server-transport-unix--client-sentinel)
-    (set-process-coding-system client-process 'utf-8 'utf-8)
+    (set-process-coding-system client-process 'utf-8-unix 'utf-8-unix)
     ;; Don't prompt about this connection when Emacs exits.
     (set-process-query-on-exit-flag client-process nil)
     
@@ -320,6 +320,9 @@
 
 (defun mcp-server-transport-unix--start (message-handler &optional socket-path)
   "Start Unix domain socket server with MESSAGE-HANDLER at optional SOCKET-PATH."
+  (unless (featurep 'make-network-process '(:family local))
+    (error "Unix domain sockets are not supported on this platform. Use `mcp-server-start-tcp' instead."))
+
   (when mcp-server-transport-unix--running
     (error "Unix transport is already running"))
   
@@ -342,7 +345,7 @@
                :server t
                :filter #'mcp-server-transport-unix--server-filter
                :sentinel #'mcp-server-transport-unix--server-sentinel
-               :coding 'utf-8))
+               :coding 'utf-8-unix))
 
         ;; Don't prompt about this process when Emacs exits; the server should
         ;; be torn down unconditionally on shutdown.
@@ -440,6 +443,7 @@
     :start-fn #'mcp-server-transport-unix--start
     :stop-fn #'mcp-server-transport-unix--stop
     :send-fn #'mcp-server-transport-unix--send
+    :send-raw-fn #'mcp-server-transport-unix--send-raw
     :status-fn #'mcp-server-transport-unix--status
     :list-clients-fn #'mcp-server-transport-unix--list-clients
     :disconnect-client-fn #'mcp-server-transport-unix--disconnect-client)))

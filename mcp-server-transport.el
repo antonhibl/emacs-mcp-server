@@ -42,6 +42,7 @@
   start-fn               ; Function to start the transport: (lambda (message-handler &rest args) ...)
   stop-fn                ; Function to stop the transport: (lambda () ...)
   send-fn                ; Function to send message: (lambda (client-id message) ...)
+  send-raw-fn            ; Function to send raw JSON: (lambda (client-id json-string) ...)
   status-fn              ; Function to get status: (lambda () ...) -> alist
   list-clients-fn        ; Function to list clients: (lambda () ...) -> list
   disconnect-client-fn)  ; Function to disconnect client: (lambda (client-id) ...)
@@ -95,11 +96,15 @@
       (mcp-server-transport--error "No transport found for name: %s" transport-name))))
 
 (defun mcp-server-transport-send-raw (transport-name client-id json-string)
-  "Send raw JSON-STRING to CLIENT-ID using transport NAME.
+  "Send raw JSON-STRING to CLIENT-ID using transport TRANSPORT-NAME.
 This bypasses the normal JSON serialization."
-  (if (string= transport-name "unix")
-      (mcp-server-transport-unix--send-raw client-id json-string)
-    (error "Raw send not implemented for transport: %s" transport-name)))
+  (let ((transport (mcp-server-transport-get transport-name)))
+    (unless transport
+      (error "Transport not found: %s" transport-name))
+    (let ((send-raw-fn (mcp-server-transport-send-raw-fn transport)))
+      (unless send-raw-fn
+        (error "Raw send not implemented for transport: %s" transport-name))
+      (funcall send-raw-fn client-id json-string))))
 
 (defun mcp-server-transport-status (transport-name)
   "Get status of transport NAME."
@@ -224,13 +229,15 @@ This bypasses the normal JSON serialization."
 (defun mcp-server-transport--process-buffer-lines (buffer new-data line-processor)
   "Process lines in BUFFER with NEW-DATA using LINE-PROCESSOR.
 Returns updated buffer with remaining partial data."
-  (let ((combined (concat buffer new-data))
-        (remaining ""))
+  (let ((combined (concat buffer new-data)))
 
     ;; Process complete lines
     (while (string-match "\n" combined)
       (let* ((line-end (match-end 0))
-             (line (substring combined 0 (1- line-end))))
+             (raw-line (substring combined 0 (1- line-end)))
+             (line (if (string-suffix-p "\r" raw-line)
+                       (substring raw-line 0 -1)
+                     raw-line)))
 
         ;; Remove processed line from combined buffer
         (setq combined (substring combined line-end))

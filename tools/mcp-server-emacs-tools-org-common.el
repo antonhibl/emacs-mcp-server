@@ -283,15 +283,17 @@ on success; signals an error on failure."
          (roots (mcp-server-emacs-tools-org-common--effective-roots)))
     (unless roots
       (error "No allowed roots configured; set `mcp-server-emacs-tools-org-allowed-roots' or `org-directory'"))
-    (unless (cl-some (lambda (root)
-                       (let ((root-true (file-name-as-directory
-                                         (file-truename
-                                          (expand-file-name root)))))
-                         (or (string-prefix-p root-true abs-true)
-                             (string-prefix-p root-true
-                                              (file-name-as-directory abs-true)))))
-                     roots)
-      (error "Path %s is outside allowed roots: %S" abs roots))
+    (let ((ignore-case (memq system-type '(windows-nt ms-dos))))
+      (unless (cl-some (lambda (root)
+                         (let ((root-true (file-name-as-directory
+                                           (file-truename
+                                            (expand-file-name root)))))
+                           (or (string-prefix-p root-true abs-true ignore-case)
+                               (string-prefix-p root-true
+                                                (file-name-as-directory abs-true)
+                                                ignore-case))))
+                       roots)
+        (error "Path %s is outside allowed roots: %S" abs roots)))
     abs))
 
 (defmacro mcp-server-emacs-tools-org-common--with-node (marker &rest body)
